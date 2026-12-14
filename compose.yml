@@ -1,0 +1,58 @@
+name: money-tracker
+
+# Local stack: postgres, one-shot migrations, backend.
+# Secrets come from .env (see .env.example); defaults are for local dev only.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-money}
+      POSTGRES_USER: ${POSTGRES_USER:-money}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-money}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: migrate/migrate:v4.17.0
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./migrations/backend:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://${POSTGRES_USER:-money}:${POSTGRES_PASSWORD:-money}@postgres:5432/${POSTGRES_DB:-money}?sslmode=disable"
+      - "up"
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/dockerfiles/backend.Dockerfile
+    image: money-tracker-backend:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-money}
+      DB_USER: ${POSTGRES_USER:-money}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-money}
+      DB_CONNECTIONS: ${DB_CONNECTIONS:-4}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+
+volumes:
+  pgdata:

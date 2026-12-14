@@ -1,0 +1,54 @@
+openapi: 3.1.0
+info:
+  title: Money Tracker API
+  version: 0.1.0
+  description: REST API of the Money Tracker mobile app. Every error answers with the Error body.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local stack (compose.yml)
+paths:
+  /v1/health:
+    get:
+      summary: Liveness probe
+      description: 200 when the database answers, 503 when it does not. Also served at /health.
+      operationId: getHealth
+      tags: [health]
+      responses:
+        "200":
+          description: Service and database are up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example: {status: ok, database: ok}
+        "503":
+          description: The database does not answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example: {status: degraded, database: down}
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        database:
+          type: string
+          enum: [ok, down]
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable token.
+          example: NOT_FOUND
+        message:
+          type: string
+          description: Human-readable detail for developers.
+          example: No such endpoint.
